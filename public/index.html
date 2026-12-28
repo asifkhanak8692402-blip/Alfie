@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10131d">
+  <meta name="description" content="ALFIE - your personal AI assistant">
+  <title>ALFIE — Personal AI</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand"><div class="orb">A</div><div><h1>ALFIE</h1><p>Your personal AI assistant</p></div></div>
+      <button id="settingsBtn" class="icon-btn" aria-label="Settings" title="Settings">⚙</button>
+    </header>
+    <section id="chat" class="chat" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <div class="big-orb">A</div>
+        <h2>Hey, I'm ALFIE.</h2>
+        <p>Ask me anything. Let's get things done.</p>
+        <div class="suggestions">
+          <button class="suggestion">Help me plan my day</button>
+          <button class="suggestion">Explain something simply</button>
+          <button class="suggestion">Help me write a message</button>
+        </div>
+      </div>
+    </section>
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="message" rows="1" maxlength="12000" placeholder="Message ALFIE..." aria-label="Message ALFIE"></textarea>
+        <button id="micBtn" class="icon-btn" title="Voice input" aria-label="Voice input">🎙</button>
+        <button id="sendBtn" class="send-btn" aria-label="Send message">➤</button>
+      </div>
+      <p class="hint">ALFIE can make mistakes. Check important information.</p>
+    </div>
+  </main>
+  <dialog id="settings">
+    <form method="dialog" class="settings-card">
+      <div class="settings-head"><h2>ALFIE settings</h2><button class="icon-btn" aria-label="Close">✕</button></div>
+      <label for="accessCode">Private access code <span>(optional)</span></label>
+      <input id="accessCode" type="password" autocomplete="off" placeholder="Enter code if your owner set one">
+      <p class="small">Your access code is saved only in this browser. Never enter your OpenAI API key here.</p>
+      <button id="saveSettings" class="primary" value="save">Save settings</button>
+      <button id="clearChat" class="secondary" type="button">Clear this chat on this device</button>
+    </form>
+  </dialog>
+  <script src="/app.js" defer></script>
+</body>
+</html>
