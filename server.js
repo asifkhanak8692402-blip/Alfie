@@ -7,7 +7,9 @@ const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.OPENAI_MODEL || "gpt-6-luna";
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+function getOpenAIClient() {
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
@@ -38,10 +40,12 @@ app.post("/api/chat", async (req, res) => {
 
     let conversation = typeof req.body?.conversationId === "string" ? req.body.conversationId : "";
     if (!conversation || !/^conv_[A-Za-z0-9_-]+$/.test(conversation)) {
+      const client = getOpenAIClient();
       const created = await client.conversations.create({});
       conversation = created.id;
     }
 
+    const client = getOpenAIClient();
     const response = await client.responses.create({
       model: MODEL,
       conversation,
