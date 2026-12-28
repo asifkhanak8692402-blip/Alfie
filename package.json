@@ -4,6 +4,7 @@
   "private": true,
   "description": "ALFIE personal AI assistant",
   "main": "server.js",
+  "type": "module",
   "scripts": {
     "start": "node server.js"
   },
