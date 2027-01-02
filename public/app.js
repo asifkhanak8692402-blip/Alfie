@@ -1,107 +1,28 @@
-const chat = document.getElementById("chat");
-const input = document.getElementById("message");
-const sendBtn = document.getElementById("sendBtn");
-const micBtn = document.getElementById("micBtn");
-const settings = document.getElementById("settings");
-const accessCodeInput = document.getElementById("accessCode");
-let conversationId = localStorage.getItem("alfie_conversation_id") || "";
-let busy = false;
-accessCodeInput.value = localStorage.getItem("alfie_access_code") || "";
-
-function addMessage(text, who, extra = "") {
-  document.getElementById("welcome")?.remove();
-  const el = document.createElement("div");
-  el.className = "message " + who + (extra ? " " + extra : "");
-  el.textContent = text;
-  chat.appendChild(el);
-  chat.scrollTop = chat.scrollHeight;
-  return el;
-}
-
-async function sendMessage(text) {
-  if (busy || !text.trim()) return;
-  busy = true;
-  sendBtn.disabled = true;
-  addMessage(text.trim(), "user");
-  input.value = "";
-  input.style.height = "42px";
-  const typing = document.createElement("div");
-  typing.className = "typing";
-  typing.textContent = "ALFIE is thinking…";
-  chat.appendChild(typing);
-  chat.scrollTop = chat.scrollHeight;
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-alfie-access-code": localStorage.getItem("alfie_access_code") || "" },
-      body: JSON.stringify({ message: text.trim(), conversationId })
-    });
-    const data = await response.json();
-    typing.remove();
-    if (!response.ok) throw new Error(data.error || "Request failed");
-    conversationId = data.conversationId || conversationId;
-    if (conversationId) localStorage.setItem("alfie_conversation_id", conversationId);
-    const reply = addMessage(data.reply || "I don't have a reply yet.", "alfie");
-    speak(data.reply || "");
-  } catch (error) {
-    typing.remove();
-    addMessage(error.message || "Something went wrong. Please try again.", "alfie", "error");
-  } finally {
-    busy = false;
-    sendBtn.disabled = false;
-    input.focus();
-  }
-}
-
-function speak(text) {
-  if (!("speechSynthesis" in window) || !text) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-IN";
-  utterance.rate = 1;
-  window.speechSynthesis.speak(utterance);
-}
-
-sendBtn.addEventListener("click", () => sendMessage(input.value));
-input.addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    sendMessage(input.value);
-  }
-});
-input.addEventListener("input", () => {
-  input.style.height = "42px";
-  input.style.height = Math.min(input.scrollHeight, 130) + "px";
-});
-document.querySelectorAll(".suggestion").forEach(button => button.addEventListener("click", () => sendMessage(button.textContent)));
-
-document.getElementById("settingsBtn").addEventListener("click", () => settings.showModal());
-document.getElementById("saveSettings").addEventListener("click", () => {
-  localStorage.setItem("alfie_access_code", accessCodeInput.value.trim());
-});
-document.getElementById("clearChat").addEventListener("click", () => {
-  chat.innerHTML = "";
-  localStorage.removeItem("alfie_conversation_id");
-  conversationId = "";
-  settings.close();
-  location.reload();
-});
-
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SpeechRecognition) {
-  const recognition = new SpeechRecognition();
-  recognition.lang = "en-IN";
-  recognition.interimResults = false;
-  micBtn.addEventListener("click", () => {
-    try { recognition.start(); micBtn.textContent = "🔴"; } catch (_) {}
-  });
-  recognition.onresult = event => {
-    input.value = event.results[0][0].transcript;
-    input.dispatchEvent(new Event("input"));
-  };
-  recognition.onend = () => { micBtn.textContent = "🎙"; };
-  recognition.onerror = () => { micBtn.textContent = "🎙"; };
-} else {
-  micBtn.title = "Voice input is not supported by this browser";
-  micBtn.addEventListener("click", () => addMessage("Voice input is not supported in this browser. Try Chrome on Android.", "alfie"));
-}
+const chat=document.getElementById("chat"),input=document.getElementById("message"),sendBtn=document.getElementById("sendBtn"),micBtn=document.getElementById("micBtn"),voiceModeBtn=document.getElementById("voiceModeBtn"),voiceStatus=document.getElementById("voiceStatus"),settings=document.getElementById("settings"),accessCodeInput=document.getElementById("accessCode");
+let conversationId=localStorage.getItem("alfie_conversation_id")||"",busy=false,voiceMode=false,recognition=null,speaking=false;
+accessCodeInput.value=localStorage.getItem("alfie_access_code")||"";
+function addMessage(text,who,extra=""){document.getElementById("welcome")?.remove();const el=document.createElement("div");el.className="message "+who+(extra?" "+extra:"");el.textContent=text;chat.appendChild(el);chat.scrollTop=chat.scrollHeight;return el;}
+function speak(text){if(!("speechSynthesis"in window)||!text)return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="en-IN";u.rate=1;u.onstart=()=>speaking=true;u.onend=()=>{speaking=false;if(voiceMode)restartListening();};window.speechSynthesis.speak(u);}
+function localReply(text){addMessage(text,"alfie");speak(text);}
+function handleVoiceCommand(raw){const c=raw.toLowerCase().trim().replace(/[.!?]/g,"").replace(/^(hey\\s+)?alfie[, ]*/,"");
+if(/^(stop|stop speaking|be quiet)$/.test(c)){speechSynthesis.cancel();speaking=false;return true;}
+if(/^(sleep|go to sleep|stop listening|exit voice mode)$/.test(c)){voiceMode=false;recognition.stop();voiceModeBtn.textContent="▶️";voiceStatus.textContent="Voice mode off.";localReply("Okay. Voice mode is off.");return true;}
+if(/^(hello|hi|hey)( alfie)?$/.test(c)){localReply("Hello! I'm listening. What can I do for you?");return true;}
+if(/^(what time is it|time batao|time kya hua|current time)$/.test(c)){localReply("The time is "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".");return true;}
+if(/^(what is the date|date batao|today date|aaj ki date)$/.test(c)){localReply("Today is "+new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+".");return true;}
+const sites=[[/^(open )?(youtube|you tube)$/,"https://m.youtube.com","YouTube"],[/^(open )?google$/,"https://google.com","Google"],[/^(open )?gmail$/,"https://mail.google.com","Gmail"],[/^(open )?whatsapp$/,"https://web.whatsapp.com","WhatsApp Web"],[/^(open )?(maps|google maps)$/,"https://maps.google.com","Google Maps"]];
+for(const [p,url,name] of sites){if(p.test(c)){localReply("Opening "+name+".");window.open(url,"_blank","noopener");return true;}}
+const m=c.match(/^(search for|google search|find)\\s+(.+)$/);if(m){localReply("Searching Google for "+m[2]+".");window.open("https://google.com/search?q="+encodeURIComponent(m[2]),"_blank","noopener");return true;}return false;}
+async function sendMessage(text,fromVoice=false){if(busy||!text.trim())return;if(fromVoice&&handleVoiceCommand(text))return;busy=true;sendBtn.disabled=true;addMessage(text.trim(),"user");input.value="";input.style.height="42px";const typing=document.createElement("div");typing.className="typing";typing.textContent="ALFIE is thinking…";chat.appendChild(typing);chat.scrollTop=chat.scrollHeight;
+try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json","x-alfie-access-code":localStorage.getItem("alfie_access_code")||""},body:JSON.stringify({message:text.trim(),conversationId})});const d=await r.json();typing.remove();if(!r.ok)throw new Error(d.error||"AI connection is not configured.");conversationId=d.conversationId||conversationId;if(conversationId)localStorage.setItem("alfie_conversation_id",conversationId);addMessage(d.reply||"I don't have a reply yet.","alfie");speak(d.reply||"");}
+catch(e){typing.remove();const msg="AI brain is not connected yet. Without an API key I can still open YouTube, Google, Gmail and Maps, search the web, and tell you the time or date.";addMessage(msg,"alfie","error");if(fromVoice)speak(msg);}
+finally{busy=false;sendBtn.disabled=false;input.focus();}}
+sendBtn.addEventListener("click",()=>sendMessage(input.value));input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(input.value);}});input.addEventListener("input",()=>{input.style.height="42px";input.style.height=Math.min(input.scrollHeight,130)+"px";});document.querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>sendMessage(b.textContent)));
+document.getElementById("settingsBtn").addEventListener("click",()=>settings.showModal());document.getElementById("saveSettings").addEventListener("click",()=>localStorage.setItem("alfie_access_code",accessCodeInput.value.trim()));document.getElementById("clearChat").addEventListener("click",()=>{chat.innerHTML="";localStorage.removeItem("alfie_conversation_id");conversationId="";settings.close();location.reload();});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){recognition=new SR();recognition.lang="en-IN";recognition.interimResults=false;recognition.continuous=true;
+recognition.onresult=e=>{const r=e.results[e.results.length-1];if(!r.isFinal)return;const t=r[0].transcript.trim();if(t){input.value=t;if(voiceMode)sendMessage(t,true);else input.dispatchEvent(new Event("input"));}};
+recognition.onend=()=>{micBtn.textContent="🎙";if(voiceMode&&!speaking)restartListening();};recognition.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){voiceMode=false;voiceModeBtn.textContent="▶️";voiceStatus.textContent="Allow microphone permission in Chrome.";}};function restartListening(){if(voiceMode&&!speaking){try{recognition.start();micBtn.textContent="🔴";}catch(_){}}}
+voiceModeBtn.addEventListener("click",()=>{if(voiceMode){voiceMode=false;recognition.stop();speechSynthesis.cancel();voiceModeBtn.textContent="▶️";voiceStatus.textContent="Voice mode off.";}else{voiceMode=true;voiceModeBtn.textContent="⏹";voiceStatus.textContent="Listening… Try: open YouTube, time batao, search for…";restartListening();speak("ALFIE is ready. I'm listening.");}});
+micBtn.addEventListener("click",()=>{if(voiceMode){voiceMode=false;recognition.stop();voiceModeBtn.textContent="▶️";voiceStatus.textContent="Voice mode off.";}else{try{recognition.start();micBtn.textContent="🔴";}catch(_){}}});
+}else{micBtn.disabled=true;voiceModeBtn.disabled=true;voiceStatus.textContent="Voice recognition is not supported. Try Chrome on Android.";}
